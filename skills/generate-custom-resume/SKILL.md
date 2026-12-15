@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Python 3.9+ and a shell. PDF export needs Chrome, Chromium, Edge, or Brave; pypdf and pypdfium2 + Pillow enable optional PDF checks.
 metadata:
   author: Riyasaat Ahmed Rahul
-  version: "1.4.0"
+  version: "1.4.1"
 ---
 
 # Generate a custom application
@@ -94,8 +94,8 @@ Never send, submit, publish, or commit unless the user separately asks for that 
   without support. Use concrete nonnumeric scope when no measured result exists.
 - No selected content disappears during export. Unknown Markdown sections fail clearly.
 - Every resume uses one layout: name and target role title, at most three links on the
-  right, a summary that tells a story, Experience, then Skills. Experience bullets and
-  skill rows fit on one line each, and the important keywords (each result and its
+  right, a summary that tells a story, Experience, then Skills. Experience bullets,
+  company descriptions and skill rows fit on one line each, and the important keywords (each result and its
   number) are bold. QA's `layout` check enforces the header and line rules. No equal
   bullet counts or fixed page count regardless of experience. Follow explicit
   employer/candidate constraints.

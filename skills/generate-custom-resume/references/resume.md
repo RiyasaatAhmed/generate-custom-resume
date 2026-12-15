@@ -36,7 +36,10 @@ a dense summary, so every sentence must earn its place.
 Every experience bullet fits on one line of the PDF, about 95-110 characters depending
 on letter widths. QA fails a bullet that wraps. Shorten by cutting the mechanism to its
 key term, dropping filler, or splitting into two true bullets; never by dropping the
-metric's meaning or merging separate claims. Give recent/relevant work more bullets and
+metric's meaning or merging separate claims. The same one-line rule applies to the
+optional company description under each employer (from `company_about` in the profile or
+the line in the source): keep it to one short line, such as `Healthcare AI company. I work
+on Martlet.ai (risk adjustment and audits) and Patient Journey (clinical NLP).` Give recent/relevant work more bullets and
 compress older work. Use a measured outcome when supported; concrete delivery, scope,
 or responsibility is also valid. Do not force every bullet to open with a number or
 imply every past project solved the target company's exact problem.

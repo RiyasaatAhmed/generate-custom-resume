@@ -20,7 +20,7 @@ Use `--json` to keep separate reports for resume and letter.
 
 The `layout` check (resumes only) fails when the headline is a keyword list or longer
 than 60 characters, when the header has more than three contacts, or when an experience
-bullet or skill row wraps onto a second line of the PDF. It reads line positions from the
+bullet, company description, or skill row wraps onto a second line of the PDF. It reads line positions from the
 PDF with pypdfium2 and is skipped without it. Fix a wrap by tightening the wording in
 `resume.md`, never by shrinking the font or margins.
 

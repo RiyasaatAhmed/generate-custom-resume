@@ -193,10 +193,10 @@ bullet.
 Every resume uses one layout: the name with the target role title under it, at most three
 links in a column on the right, a summary that tells a short story, Experience, then
 Skills, then the other sections. The exporter puts Experience before Skills whatever the
-source order. Each experience bullet and each skills row fits on one line, and each
+source order. Each experience bullet, company description and skills row fits on one line, and each
 bullet's result phrase is bold (`Cut **failed job submissions 84%**`). QA's `layout`
-check fails a keyword-list headline, a fourth contact, or any bullet or skills row that
-wraps onto a second line.
+check fails a keyword-list headline, a fourth contact, or any bullet, company description
+or skills row that wraps onto a second line.
 
 Contact details come from `profile.json`. A bare `[View Project]` token resolves through
 `company_projects` and moves to the company row; other bare tokens resolve through
@@ -213,7 +213,7 @@ Contact details come from `profile.json`. A bare `[View Project]` token resolves
 | `link_labels` | Bare link token destinations |
 | `company_projects` | Project links by employer name |
 | `company_websites` | Employer name links |
-| `company_about` | Optional factual employer context |
+| `company_about` | Optional factual employer context, one line in the PDF |
 | `auto_bold` | Auto-emphasize metrics and skill terms; manual bold always works |
 | `bold_terms`, `summary_bold_phrases` | Extra auto-bold terms and summary regexes |
 | `resume_max_pages` | Default QA page budget, overridden by `--max-pages` |
