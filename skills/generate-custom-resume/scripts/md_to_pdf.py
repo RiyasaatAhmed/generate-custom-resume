@@ -23,12 +23,9 @@ li, p, .detail { text-wrap: pretty; }
 li strong { white-space: nowrap; }
 header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; padding-bottom: 2px; }
 h1 { font-family: var(--serif); font-size: 27pt; font-weight: 700; line-height: 1.12; margin-bottom: 3px; }
-.headline { font-size: 11.5pt; font-weight: 500; color: var(--accent); }
+.headline { font-size: 11.5pt; text-wrap: balance; font-weight: 500; color: var(--accent); }
 .who { flex: 1 1 auto; min-width: 0; }
 .reach { flex: 0 0 auto; text-align: right; line-height: 1.6; white-space: nowrap; }
-/* Stacked header: a long headline or many links get the full width, with links in one row below. */
-header.stacked { display: block; }
-header.stacked .reach { text-align: left; white-space: normal; margin-top: 5px; line-height: 1.5; }
 .sep { color: var(--hair); margin: 0 7px; }
 .meta, .contact { font-size: 8.75pt; color: var(--soft); }
 .meta { margin-top: 3px; }
@@ -80,33 +77,29 @@ def company_line_html(company: str, company_name: str, links) -> str:
     return f"<span class='company-name'>{name}</span>" + html.escape(company[len(company_name) :])
 
 
-# Contacts sit in a right-hand column beside the name only while both fit; past these
-# limits the header stacks so the headline never wraps and the links stay on one row.
-SIDE_HEADER_MAX_HEADLINE = 48
-SIDE_HEADER_MAX_CONTACTS = 4
+def header_contacts(data: dict, links) -> list[str]:
+    """Return the contacts for the right-hand column, one per row.
 
-
-def header_contacts(data: dict, links) -> tuple[list[str], bool]:
-    """Return the contact rows and whether the header stacks."""
+    The header is always the name and target title on the left with the contacts
+    stacked on the right. QA fails a resume with more than three contacts
+    (see qa.MAX_CONTACTS), so the column stays short.
+    """
     contact_lines = kit.load_profile()["contact_lines"]
-    count = (sum(len(line) for line in contact_lines) if contact_lines
-             else sum(len(raw.split("|")) for raw in data["contacts"]))
-    stacked = len(data["headline"]) > SIDE_HEADER_MAX_HEADLINE or count > SIDE_HEADER_MAX_CONTACTS
     if contact_lines:
-        sep = "<span class='sep'>·</span>" if stacked else "</div><div class='contact'>"
-        return [links.contact_line_html(line, sep=sep) for line in contact_lines], stacked
-    return [links.inline_to_html(raw) for raw in data["contacts"]], stacked
+        sep = "</div><div class='contact'>"
+        return [links.contact_line_html(line, sep=sep) for line in contact_lines]
+    return [links.inline_to_html(part.strip()) for raw in data["contacts"] for part in raw.split("|") if part.strip()]
 
 
 def render_html(data: dict, links, parse_honor) -> str:
     skills = data["skills"]
-    contacts, stacked = header_contacts(data, links)
+    contacts = header_contacts(data, links)
     meta = f"<div class='meta'>{html.escape(data['relocation'])}</div>" if data["relocation"] else ""
     parts = [
         "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8' />",
         f"<title>{html.escape(data['name'])} Resume</title>",
         '<base target="_blank" />',
-        f"<style>{font_css()}{CSS}</style></head><body><header{' class=stacked' if stacked else ''}>",
+        f"<style>{font_css()}{CSS}</style></head><body><header>",
         f"<div class='who'><h1>{html.escape(data['name'])}</h1>",
         f"<div class='headline'>{html.escape(data['headline'])}</div>",
         meta,
@@ -191,12 +184,7 @@ def render_html(data: dict, links, parse_honor) -> str:
         "certifications": extra_section("certifications", "Certifications"),
         "publications": extra_section("publications", "Publications"),
     }
-    default_order = ["skills", "experience", "education", "honors", "projects", "certifications", "publications"]
-    order = [k for k in data.get("order") or default_order if k in blocks]
-    for key in default_order:
-        if key not in order:
-            order.append(key)
-    for key in order:
+    for key in kit.load_module("resume_model", "resume_model.py").section_order(data):
         parts.extend(blocks[key])
 
     parts.append("</body></html>")

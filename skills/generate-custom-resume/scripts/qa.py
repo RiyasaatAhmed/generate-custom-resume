@@ -66,6 +66,117 @@ def pdf_checks(source: Path, pdf_path: Path, max_pages: int, cover: bool = False
     }
 
 
+MAX_CONTACTS = 3
+MAX_HEADLINE = 60
+
+
+def header_problems(source: Path) -> list[str]:
+    """The header is the name, the target role title, and at most three contacts."""
+    model = kit.load_module("resume_model", "resume_model.py")
+    data = model.parse(source.read_text(encoding="utf-8"))
+    problems = []
+    headline = data["headline"]
+    if "|" in headline or len(headline) > MAX_HEADLINE:
+        problems.append(f"headline should be the target role title, not a keyword list: {headline!r}")
+    contact_lines = kit.load_profile()["contact_lines"]
+    count = (len(kit.contact_items()) if contact_lines
+             else sum(len([p for p in raw.split("|") if p.strip()]) for raw in data["contacts"]))
+    if count > MAX_CONTACTS:
+        problems.append(f"{count} header contacts; keep at most {MAX_CONTACTS} (for example LinkedIn, website, email)")
+    return problems
+
+
+def pdf_lines(pdf_path: Path) -> list[list[dict]]:
+    """Text lines of each page, top to bottom: start x, text, and tallest glyph height."""
+    import pypdfium2
+
+    pages = []
+    with pypdfium2.PdfDocument(str(pdf_path)) as document:
+        for index in range(len(document)):
+            page = document[index]
+            textpage = page.get_textpage()
+            chars = []
+            for i in range(textpage.count_chars()):
+                ch = textpage.get_text_range(i, 1)
+                if not ch.strip():
+                    continue
+                left, bottom, right, top = textpage.get_charbox(i, loose=True)
+                chars.append((ch, left, right, (top + bottom) / 2, top - bottom))
+            textpage.close()
+            page.close()
+            rows: list[list[tuple]] = []
+            for char in sorted(chars, key=lambda c: (-c[3], c[1])):
+                if rows and abs(rows[-1][0][3] - char[3]) < 2.5:
+                    rows[-1].append(char)
+                else:
+                    rows.append([char])
+            lines = []
+            for row in rows:
+                row.sort(key=lambda c: c[1])
+                text, prev = "", None
+                for ch, left, right, _, height in row:
+                    if prev is not None and left - prev > height * 0.15:
+                        text += " "
+                    text += ch
+                    prev = right
+                lines.append({"x": row[0][1], "text": text, "height": max(c[4] for c in row)})
+            pages.append(lines)
+    return pages
+
+
+def wrapped_lines(pdf_path: Path) -> list[str]:
+    """Experience bullets and skill rows that run onto a second line.
+
+    Section headings are the lines set larger than body text. In Experience, a bullet
+    line starts with the bullet glyph and a wrapped line starts at the text indent
+    without one. In Skills, each row starts at the left margin with its label; a wrapped
+    row continues in the value column with nothing at the margin.
+    """
+    pages = pdf_lines(pdf_path)
+    heights = sorted(line["height"] for lines in pages for line in lines)
+    if not heights:
+        return []
+    body = heights[len(heights) // 2]
+    problems: list[str] = []
+    section, last = "", ""
+    for lines in pages:
+        margin = min(line["x"] for line in lines) if lines else 0
+        for line in lines:
+            text = line["text"]
+            if line["height"] > body * 1.25:
+                section = text.strip().lower()
+                continue
+            if section in ("experience", "work experience"):
+                if text.startswith("•"):
+                    last = text[1:].strip()
+                    continue
+                # Bullet text is indented about 10pt past the glyph at the margin.
+                if last and margin + 4 < line["x"] < margin + 20:
+                    problems.append(f"experience bullet wraps to a second line: {last[:70]!r}")
+                    last = ""
+                elif line["x"] <= margin + 1:
+                    last = ""
+            elif section == "skills":
+                if line["x"] <= margin + 1:
+                    last = text
+                elif last and line["x"] > margin + 40:
+                    problems.append(f"skills row wraps to a second line: {last[:70]!r}")
+                    last = ""
+    return problems
+
+
+def layout_checks(source: Path, pdf_path: Path) -> dict:
+    """One-page-glance layout: short header, one-line bullets, one-line skill rows."""
+    problems = header_problems(source)
+    try:
+        import pypdfium2  # noqa: F401
+    except ImportError:
+        if problems:
+            return result(problems)
+        return {"status": "skipped", "details": ["Install pypdfium2 to check that bullets and skill rows fit on one line"]}
+    return result(problems + wrapped_lines(pdf_path))
+
+
 def wrap_screenshot(html_path: Path, out: Path, height: int) -> None:
     """Optional HTML preview, not evidence of PDF pagination."""
     kit.run_chrome("--hide-scrollbars", f"--screenshot={out.resolve()}",
@@ -112,6 +223,11 @@ def run(source: Path, max_pages: int = 2, cover: bool = False, render: bool = Tr
         checks.update(pdf_checks(source, pdf, max_pages, cover))
     except Exception as exc:
         checks["pdf_content"] = result([str(exc)])
+    if not cover:
+        try:
+            checks["layout"] = layout_checks(source, pdf)
+        except Exception as exc:
+            checks["layout"] = result([str(exc)])
     if render and pdf.exists():
         try:
             images = render_pdf(pdf)

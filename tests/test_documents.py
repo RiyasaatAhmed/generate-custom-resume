@@ -121,7 +121,7 @@ class DocumentTests(unittest.TestCase):
             "unclosed comment": base + "\n<!-- forgotten",
             "table": base + "\n## Projects\n| a | b |",
             "code block": base + "\n## Projects\n```js\nx\n```",
-            "empty bullet": base.replace("## Education", "-   \n\n## Education", 1),
+            "empty bullet": base.replace("## Skills", "-   \n\n## Skills", 1),
             "bullet before title": base.replace("## Experience\n", "## Experience\n- Orphan bullet\n", 1),
             "empty section": base + "\n## Publications\n",
             "missing headline": base.replace("**", "", 2),
@@ -191,7 +191,7 @@ class DocumentTests(unittest.TestCase):
         base = (ROOT / "assets/profile/base-resume.example.md").read_text()
         location = "Lisbon, Portugal | EU citizen | Remote, EU hours"
         source = self.path / "resume.md"
-        source.write_text(base.replace("Remote (EU / US East overlap)", location), encoding="utf-8")
+        source.write_text(base.replace("**Senior Frontend Engineer**\n", f"**Senior Frontend Engineer**\n\n{location}\n", 1), encoding="utf-8")
         parsed = resume_model.parse(source.read_text())
         self.assertEqual(parsed["relocation"], location)
         self.assertEqual(len(parsed["contacts"]), 1)  # the email/website row
@@ -234,7 +234,7 @@ class DocumentTests(unittest.TestCase):
         base = (ROOT / "assets/profile/base-resume.example.md").read_text()
         source = self.path / "resume.md"
         source.write_text(base.replace(
-            "- Built a **50-component** design system with **Storybook** docs used by **3 squads**.",
+            "- Built a 50-component design system with Storybook docs, **adopted by 3 squads**.",
             "- Built a design system covering **92%** of screens with **97%** adoption."), encoding="utf-8")
         md_to_pdf.convert(source, source.with_suffix(".pdf"))
         report = qa.pdf_checks(source, source.with_suffix(".pdf"), max_pages=2)
@@ -253,25 +253,71 @@ class DocumentTests(unittest.TestCase):
         md_to_pdf.convert(source, source.with_suffix(".pdf"))
         lines = {line.strip() for page in PdfReader(str(source.with_suffix(".pdf"))).pages
                  for line in (page.extract_text() or "").splitlines()}
-        for phrase in ("Jane Doe", "Senior Frontend Engineer | TypeScript, React & Next.js | Design Systems"):
+        for phrase in ("Jane Doe", "Senior Frontend Engineer"):
             self.assertIn(phrase, lines)
-        self.assertTrue(any(line.startswith("Senior Frontend Engineer") and "|" not in line for line in lines),
-                        "role title should extract as one line")
+        self.assertTrue(any(line.lstrip("• ").startswith("Cut clinician charting time 35% with a keyboard-first note editor") for line in lines),
+                        "a bullet with a bold phrase should extract as one line")
 
     def test_pdf_embeds_bundled_font(self):
         self.assertIn("font-family: 'Inter'", md_to_pdf.font_css())
         self.assertIn("data:font/woff2;base64,", md_to_pdf.font_css())
 
-    def test_pdf_header_stacks_for_long_headlines_only(self):
+    def test_pdf_header_keeps_one_contact_per_row_beside_the_name(self):
         data = resume_model.parse((ROOT / "assets/profile/base-resume.example.md").read_text(encoding="utf-8"))
-        long_header = md_to_pdf.render_html(data, resume_links, md_to_docx.parse_honor)
-        self.assertIn("<header class=stacked>", long_header)
-        data["headline"] = "Frontend Engineer"
-        with patch.object(kit, "load_profile", return_value={**kit.load_profile(), "contact_lines": [
-                [{"text": "janedoe.dev", "url": "https://janedoe.dev"}]]}):
-            short_header = md_to_pdf.render_html(data, resume_links, md_to_docx.parse_honor)
-        self.assertIn("<header>", short_header)
-        self.assertIn("class='reach'", short_header)
+        page = md_to_pdf.render_html(data, resume_links, md_to_docx.parse_honor)
+        self.assertIn("<header>", page)
+        self.assertNotIn("stacked", page)
+        reach = page.split("class='reach'>", 1)[1].split("</header>", 1)[0]
+        self.assertEqual(reach.count("class='contact'"), 3)
+
+    def test_experience_renders_before_skills_whatever_the_source_order(self):
+        base = (ROOT / "assets/profile/base-resume.example.md").read_text(encoding="utf-8")
+        skills = base[base.index("## Skills"):base.index("## Education")]
+        skills_first = base.replace(skills, "").replace("## Experience", skills + "## Experience", 1)
+        data = resume_model.parse(skills_first)
+        self.assertEqual(data["order"][:2], ["skills", "experience"])
+        self.assertEqual(resume_model.section_order(data)[:3], ["experience", "skills", "education"])
+        page = md_to_pdf.render_html(data, resume_links, md_to_docx.parse_honor)
+        self.assertLess(page.index("<h2>Experience</h2>"), page.index("<h2>Skills</h2>"))
+        source = self.path / "resume.md"
+        source.write_text(skills_first, encoding="utf-8")
+        md_to_docx.convert(kit.DEFAULT_TEMPLATE, source, source.with_suffix(".docx"))
+        text = qa.docx_text(source.with_suffix(".docx"))
+        self.assertLess(text.index("EXPERIENCE"), text.index("SKILLS"))
+
+    def test_header_check_wants_a_title_and_three_contacts(self):
+        source = self.make_resume()
+        self.assertEqual(qa.header_problems(source), [])
+        base = source.read_text()
+        source.write_text(base.replace("**Senior Frontend Engineer**", "**Frontend Engineer | React | TypeScript**", 1))
+        self.assertIn("keyword list", " ".join(qa.header_problems(source)))
+        source.write_text(base)
+        four = [[*kit.load_profile()["contact_lines"][0], {"text": "GitHub", "url": "https://github.com/janedoe"}]]
+        with patch.object(kit, "load_profile", return_value={**kit.load_profile(), "contact_lines": four}):
+            self.assertIn("4 header contacts", " ".join(qa.header_problems(source)))
+
+    def test_layout_check_fails_wrapped_bullets_and_skill_rows(self):
+        try:
+            import pypdfium2  # noqa: F401
+            kit.find_chrome()
+        except (ImportError, FileNotFoundError, RuntimeError):
+            self.skipTest("needs pypdfium2 and Chrome")
+        source = self.path / "resume.md"
+        base = (ROOT / "assets/profile/base-resume.example.md").read_text()
+        source.write_text(base, encoding="utf-8")
+        md_to_pdf.convert(source, source.with_suffix(".pdf"))
+        self.assertEqual(qa.layout_checks(source, source.with_suffix(".pdf"))["status"], "pass")
+        long_bullet = ("- Shrank **API payloads 55%** leading a REST to GraphQL migration with persisted queries, "
+                       "a normalized client cache, and schema checks in CI for every service.")
+        wrapped = base.replace(
+            "- Shrank **API payloads 55%** leading a REST to GraphQL migration with persisted queries.", long_bullet
+        ).replace("Frontend: TypeScript,", "Frontend: TypeScript, JavaScript, HTML5, CSS3, Sass, Web Components, Lit, Svelte,")
+        source.write_text(wrapped, encoding="utf-8")
+        md_to_pdf.convert(source, source.with_suffix(".pdf"))
+        details = qa.layout_checks(source, source.with_suffix(".pdf"))["details"]
+        self.assertTrue(any("bullet wraps" in d and "Shrank API payloads" in d for d in details), details)
+        self.assertTrue(any("skills row wraps" in d and d.startswith("skills row wraps to a second line: 'Frontend:") for d in details), details)
+        self.assertEqual(len(details), 2, details)
 
     def test_pdf_url_equivalence_is_narrow(self):
         self.assertEqual(qa.same_url("https://janedoe.dev"), qa.same_url("https://janedoe.dev/"))
@@ -305,7 +351,8 @@ class DocumentTests(unittest.TestCase):
         source = self.make_resume()
         source.with_suffix(".pdf").write_bytes(b"mock rendering input")
         successful_pdf = {key: qa.result([]) for key in ("pdf_content", "pdf_links", "pages")}
-        with patch.object(qa, "pdf_checks", return_value=successful_pdf), patch.object(qa, "render_pdf", return_value=[]):
+        with patch.object(qa, "pdf_checks", return_value=successful_pdf), patch.object(qa, "render_pdf", return_value=[]), \
+                patch.object(qa, "layout_checks", return_value=qa.result([])):
             report = qa.run(source)
         self.assertEqual(report["overall"], "incomplete")
         self.assertEqual(report["checks"]["pdf_render"]["status"], "skipped")

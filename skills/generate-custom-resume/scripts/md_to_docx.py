@@ -450,12 +450,7 @@ def build_body(paras: list[ET.Element], data: dict, rels: RelManager) -> list[ET
         "certifications": lambda: render_extra("certifications", "Certifications"),
         "publications": lambda: render_extra("publications", "Publications"),
     }
-    default_order = ["skills", "experience", "education", "honors", "projects", "certifications", "publications"]
-    order = [k for k in data.get("order") or default_order if k in renderers]
-    for key in default_order:
-        if key not in order:
-            order.append(key)
-    for key in order:
+    for key in kit.load_module("resume_model", "resume_model.py").section_order(data):
         renderers[key]()
     return out
 

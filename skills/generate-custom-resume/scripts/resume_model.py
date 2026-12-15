@@ -135,3 +135,17 @@ def parse_education(lines: list[str]) -> list[dict]:
         else:
             entries[-1]["details"].append(line)
     return entries
+
+
+DEFAULT_ORDER = ["experience", "skills", "education", "honors", "projects", "certifications", "publications"]
+
+
+def section_order(data: dict) -> list[str]:
+    """Experience, then Skills, then the remaining sections in source order.
+
+    The proof comes first: a reader sees what the candidate did before the list of
+    tools, whatever order the source used.
+    """
+    rest = [key for key in data.get("order") or DEFAULT_ORDER if key not in ("experience", "skills")]
+    rest += [key for key in DEFAULT_ORDER if key not in rest and key not in ("experience", "skills")]
+    return ["experience", "skills", *rest]
