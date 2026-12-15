@@ -258,6 +258,21 @@ class DocumentTests(unittest.TestCase):
         self.assertTrue(any(line.startswith("Senior Frontend Engineer") and "|" not in line for line in lines),
                         "role title should extract as one line")
 
+    def test_pdf_embeds_bundled_font(self):
+        self.assertIn("font-family: 'Inter'", md_to_pdf.font_css())
+        self.assertIn("data:font/woff2;base64,", md_to_pdf.font_css())
+
+    def test_pdf_header_stacks_for_long_headlines_only(self):
+        data = resume_model.parse((ROOT / "assets/profile/base-resume.example.md").read_text(encoding="utf-8"))
+        long_header = md_to_pdf.render_html(data, resume_links, md_to_docx.parse_honor)
+        self.assertIn("<header class=stacked>", long_header)
+        data["headline"] = "Frontend Engineer"
+        with patch.object(kit, "load_profile", return_value={**kit.load_profile(), "contact_lines": [
+                [{"text": "janedoe.dev", "url": "https://janedoe.dev"}]]}):
+            short_header = md_to_pdf.render_html(data, resume_links, md_to_docx.parse_honor)
+        self.assertIn("<header>", short_header)
+        self.assertIn("class='reach'", short_header)
+
     def test_pdf_url_equivalence_is_narrow(self):
         self.assertEqual(qa.same_url("https://janedoe.dev"), qa.same_url("https://janedoe.dev/"))
         self.assertEqual(qa.same_url("HTTPS://Example.COM/a"), qa.same_url("https://example.com/a"))

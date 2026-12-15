@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import re
 import sys
@@ -12,66 +13,117 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit  # noqa: E402
 
 CSS = """
-@page { size: A4; margin: 0.55in 0.6in; }
+:root { --ink: #232a31; --soft: #5e6a73; --accent: #1f6360; --hair: #d5e0df; --serif: "Charter", "Iowan Old Style", Georgia, serif; }
+@page { size: A4; margin: 0.55in 0.65in; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 9.5pt; line-height: 1.35; color: #1a1a1a; }
-h1 { font-size: 20pt; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 4px; }
-.headline { font-size: 10pt; font-weight: 600; color: #333; margin-bottom: 3px; text-align: center; }
-.meta, .contact { font-size: 9pt; color: #444; text-align: center; }
-.contact a, li a, .honor a, .company a { color: #1155cc; text-decoration: underline; }
-section { margin-top: 10px; }
-h2 { font-size: 10pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-bottom: 6px; }
-.summary { text-align: justify; }
-.skills { font-size: 9.5pt; line-height: 1.4; }
-.role { margin-bottom: 8px; break-inside: avoid; }
-.role-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 2px; }
-.role-title { font-weight: 700; font-size: 9.5pt; }
-.role-date { font-size: 9pt; white-space: nowrap; color: #444; }
-.company { font-size: 9pt; color: #333; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+body { font-family: "Inter", Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 9.25pt; line-height: 1.42; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+strong { font-weight: 600; }
+a { color: var(--accent); text-decoration: none; }
+li, p, .detail { text-wrap: pretty; }
+li strong { white-space: nowrap; }
+header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; padding-bottom: 2px; }
+h1 { font-family: var(--serif); font-size: 27pt; font-weight: 700; line-height: 1.12; margin-bottom: 3px; }
+.headline { font-size: 11.5pt; font-weight: 500; color: var(--accent); }
+.who { flex: 1 1 auto; min-width: 0; }
+.reach { flex: 0 0 auto; text-align: right; line-height: 1.6; white-space: nowrap; }
+/* Stacked header: a long headline or many links get the full width, with links in one row below. */
+header.stacked { display: block; }
+header.stacked .reach { text-align: left; white-space: normal; margin-top: 5px; line-height: 1.5; }
+.sep { color: var(--hair); margin: 0 7px; }
+.meta, .contact { font-size: 8.75pt; color: var(--soft); }
+.meta { margin-top: 3px; }
+.contact a { color: var(--soft); }
+section { margin-top: 15px; }
+h2 { display: flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 12.5pt; font-weight: 700; color: var(--accent); margin-bottom: 7px; break-after: avoid; }
+h2::after { content: ""; flex: 1; height: 1px; background: var(--hair); }
+section:has(> .skills) { break-inside: avoid; }
+.skills div { display: grid; grid-template-columns: 138px 1fr; column-gap: 12px; margin-bottom: 4px; text-wrap: pretty; }
+.role { margin-bottom: 13px; break-inside: avoid; }
+.role:last-child { margin-bottom: 0; }
+.role-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 1px; }
+.role-title { font-weight: 600; font-size: 10pt; }
+.role-date { font-size: 8.75pt; white-space: nowrap; color: var(--soft); }
+.company { font-size: 9pt; color: var(--soft); display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.company-name { font-weight: 600; color: var(--accent); }
 .company-links { white-space: nowrap; }
-.company-about { font-size: 8.5pt; color: #555; font-style: italic; margin-bottom: 3px; }
-ul { list-style: none; padding-left: 0; margin: 0; }
+.company-about { font-size: 8.75pt; color: var(--soft); }
+ul { list-style: none; margin-top: 4px; }
 li { display: flex; align-items: flex-start; margin-bottom: 2px; }
-.bullet { flex: 0 0 auto; margin-right: 0.3em; }
+.bullet { flex: 0 0 13px; color: var(--accent); }
 .bullet-body { flex: 1; min-width: 0; }
-.honor { margin-bottom: 4px; }
 .honor-title { font-weight: 600; }
-header { text-align: center; }
+.detail { color: var(--soft); }
 """
+
+FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+
+
+def font_css() -> str:
+    """Embed the bundled Inter weights so the PDF does not depend on installed fonts."""
+    faces = []
+    for weight in (400, 500, 600, 700):
+        path = FONT_DIR / f"inter-latin-{weight}-normal.woff2"
+        if path.exists():
+            data = base64.b64encode(path.read_bytes()).decode("ascii")
+            faces.append(
+                f"@font-face {{ font-family: 'Inter'; font-weight: {weight}; "
+                f"src: url(data:font/woff2;base64,{data}) format('woff2'); }}"
+            )
+    return "".join(faces)
 
 
 def company_line_html(company: str, company_name: str, links) -> str:
     url = links.company_website_url(company_name)
-    if not url:
+    if not company_name or not company.startswith(company_name):
         return html.escape(company)
-    suffix = company[len(company_name) :]
-    return links.anchor_tag(url, company_name) + html.escape(suffix)
+    name = links.anchor_tag(url, company_name) if url else html.escape(company_name)
+    return f"<span class='company-name'>{name}</span>" + html.escape(company[len(company_name) :])
+
+
+# Contacts sit in a right-hand column beside the name only while both fit; past these
+# limits the header stacks so the headline never wraps and the links stay on one row.
+SIDE_HEADER_MAX_HEADLINE = 48
+SIDE_HEADER_MAX_CONTACTS = 4
+
+
+def header_contacts(data: dict, links) -> tuple[list[str], bool]:
+    """Return the contact rows and whether the header stacks."""
+    contact_lines = kit.load_profile()["contact_lines"]
+    count = (sum(len(line) for line in contact_lines) if contact_lines
+             else sum(len(raw.split("|")) for raw in data["contacts"]))
+    stacked = len(data["headline"]) > SIDE_HEADER_MAX_HEADLINE or count > SIDE_HEADER_MAX_CONTACTS
+    if contact_lines:
+        sep = "<span class='sep'>·</span>" if stacked else "</div><div class='contact'>"
+        return [links.contact_line_html(line, sep=sep) for line in contact_lines], stacked
+    return [links.inline_to_html(raw) for raw in data["contacts"]], stacked
 
 
 def render_html(data: dict, links, parse_honor) -> str:
     skills = data["skills"]
-    contact_lines = kit.load_profile()["contact_lines"]
-    if contact_lines:
-        contacts = [links.contact_line_html(line) for line in contact_lines]
-    else:
-        contacts = [links.inline_to_html(raw) for raw in data["contacts"]]
+    contacts, stacked = header_contacts(data, links)
     meta = f"<div class='meta'>{html.escape(data['relocation'])}</div>" if data["relocation"] else ""
     parts = [
         "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8' />",
         f"<title>{html.escape(data['name'])} Resume</title>",
         '<base target="_blank" />',
-        f"<style>{CSS}</style></head><body><header>",
-        f"<h1>{html.escape(data['name'])}</h1>",
+        f"<style>{font_css()}{CSS}</style></head><body><header{' class=stacked' if stacked else ''}>",
+        f"<div class='who'><h1>{html.escape(data['name'])}</h1>",
         f"<div class='headline'>{html.escape(data['headline'])}</div>",
         meta,
+        "</div><div class='reach'>",
         *(f"<div class='contact'>{c}</div>" for c in contacts),
-        "</header>",
+        "</div></header>",
         (f"<section><h2>Summary</h2><p class='summary'>{links.inline_to_html(data['summary'], skills=skills, kind='summary')}</p></section>" if data["summary"] else ""),
     ]
 
-    skills_parts = [
-        f"<section><h2>Skills</h2><p class='skills'>{'<br/>'.join(('<strong>' + html.escape(line.split(':', 1)[0]) + ':</strong>' + html.escape(line.split(':', 1)[1]) if ':' in line else html.escape(line)) for line in data['skills'].splitlines() if line.strip())}</p></section>",
-    ]
+    def skill_line(line: str) -> str:
+        label, sep, rest = line.partition(":")
+        if not sep:
+            return f"<div>{html.escape(line)}</div>"
+        return f"<div><strong>{html.escape(label)}:</strong>{html.escape(rest)}</div>"
+
+    skill_rows = "".join(skill_line(line) for line in data["skills"].splitlines() if line.strip())
+    skills_parts = [f"<section><h2>Skills</h2><div class='skills'>{skill_rows}</div></section>"]
 
     experience_parts = ["<section><h2>Experience</h2>"]
     for role in data["roles"]:
@@ -113,7 +165,7 @@ def render_html(data: dict, links, parse_honor) -> str:
                 f"<span class='role-date'>{html.escape(edu['dates'])}</span></div>"
             )
             for detail in edu["details"]:
-                education_parts.append(f"<div>{links.inline_to_html(detail)}</div>")
+                education_parts.append(f"<div class='detail'>{links.inline_to_html(detail)}</div>")
             education_parts.append("</div>")
         education_parts.append("</section>")
 
