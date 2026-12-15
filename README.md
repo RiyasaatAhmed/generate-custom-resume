@@ -267,14 +267,18 @@ skills/generate-custom-resume/
 ├── SKILL.md             the workflow (Agent Skills format)
 ├── references/          detailed guidance loaded only when a step needs it
 ├── scripts/             export, QA, evidence, outreach, and records helpers
-└── assets/              DOCX template, fictional starter profile, example evidence map
+└── assets/              DOCX template, PDF fonts, fictional starter profile, example evidence map
 install.sh               link a clone into local agents
 tests/
 ```
 
 DOCX styling comes from `assets/resume-template.docx`. A custom template must keep the
 17 prototype paragraphs in the order listed in `PROTO` in `scripts/md_to_docx.py`. PDF
-styling lives in `scripts/md_to_pdf.py`.
+styling lives in `scripts/md_to_pdf.py`: Inter for body text (bundled in `assets/fonts/`
+and embedded, so the PDF does not depend on installed fonts), a serif for the name and
+section headings (Charter, falling back to Iowan Old Style or Georgia), and one teal accent
+for headings, company names and links. A headline over 48 characters or more than four
+contacts stacks the header instead of using the right-hand contact column.
 
 For a release, bump the version in four places: `.claude-plugin/plugin.json`,
 `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, and `metadata.version` in
@@ -294,6 +298,8 @@ point, not a universal rule:
 - [ResumeGo cover letter experiment](https://www.resumego.net/research/cover-letters/): tailored letters drew 53% more callbacks than no letter, generic ones little more; a vendor study, not peer-reviewed.
 - [Cui, Dias & Ye](https://arxiv.org/abs/2509.25054) and [Galdin & Silbert](https://arxiv.org/abs/2511.08785): after AI writing tools spread, matching a letter to the posting stopped distinguishing candidates; preprints from one kind of online labor platform.
 - [OPM work samples](https://www.opm.gov/policy-data-oversight/assessment-and-selection/other-assessment-methods/work-samples-and-simulations/): job-relevant demonstrations assess competencies; unsolicited portfolio benefits remain an inference.
+- [TheLadders eye-tracking study](https://www.bu.edu/com/files/2018/10/TheLadders-EyeTracking-StudyC2.pdf): recruiters' first pass went to names, titles, companies, dates and education, not the summary; 30 recruiters, published by a job site. Basis for a short, front-loaded summary.
+- [Weekday](https://www.weekday.works/post/bold-text-resume), [OutRung](https://www.outrung.com/insights/what-to-bold-on-your-cv) and recruiter threads on [Glassdoor](https://www.glassdoor.com.au/Community/ask-a-recruiter-tech/what-are-your-thoughts-on-bolding-certain-keywords-or-skills-on-resumes-i-personally-really-like-the-bolding-but-im) and [Blind](https://www.teamblind.com/post/bolded-keywords-on-resume-yes-or-no-au8tfpq7): bold at most one result per bullet, or not at all; practitioner opinion, no tested evidence.
 - [NBER writing-assistance study](https://www.nber.org/papers/w30886): an 8% relative hiring increase in one online-labor-market experiment, not a guarantee for this kit.
 
 The kit has not been validated against real ATS uploads or real application outcomes.
@@ -301,3 +307,6 @@ The kit has not been validated against real ATS uploads or real application outc
 ## License
 
 MIT © Riyasaat Ahmed Rahul
+
+The bundled Inter font files in `skills/generate-custom-resume/assets/fonts/` are © The Inter
+Project Authors under the SIL Open Font License 1.1 (`OFL.txt` in that folder).

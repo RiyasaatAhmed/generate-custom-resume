@@ -23,7 +23,19 @@ research unless the candidate has actually used it.
 
 Preserve candidate writing preferences. Otherwise use plain language, modest emphasis,
 and a clear mechanism. Punctuation and individual words are not evidence of authorship.
-Manual bold is supported; profile auto-bold remains optional. An editing skill may change
+Manual bold is supported; profile auto-bold remains optional.
+
+Write the summary as two to four lines, roughly 40-80 words. Recruiters often skip a
+dense summary, so the first line must carry the positioning alone: role, specialty, and
+years. Then give a short arc of real evidence (for example, earlier scope, then leadership,
+then current work) and one measured result. Leave out generic traits.
+
+Use bold rarely, and only for results, so it stays a skimming aid. Bold at most one short
+phrase per bullet: the outcome and its number (`Cut **failed job submissions 84%**`), never
+the whole clause, verbs, tool names, or filler. Leave a bullet plain when it has no measured
+result; when every bullet carries bold, nothing stands out. In the summary, bold two or
+three phrases at most, so a reader scanning only the bold still gets the fit argument.
+Candidate notes override these defaults. An editing skill may change
 only the summary, and only when the candidate's notes ask (see [editing](editing.md)).
 
 The exporter accepts this Markdown dialect:
@@ -74,7 +86,10 @@ aliases are accepted. Unsupported headings/tables/code blocks fail explicitly. E
 experience bullet is one Markdown source line, even when it wraps in the PDF. Each
 education entry starts with a bold degree or `###` heading. Do not nest bullets.
 
-Contacts render from `profile.json` when present. Keep source contacts consistent with
+The location/availability line is optional; omit it when the candidate prefers. A short
+headline with up to four contacts puts the contacts in a right-hand column; a longer
+headline or more links stacks them in one row under the name. Contacts render from
+`profile.json` when present, in the order listed there. Keep source contacts consistent with
 that profile. Inline Markdown links are supported. Bare tokens resolve through
 `link_labels`/`company_projects`; unresolved tokens fail export. Bare experience links
 move to the company row. HTML comments are excluded from output; selected bullet-bank
