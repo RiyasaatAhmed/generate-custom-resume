@@ -149,20 +149,19 @@ The exporter accepts a specific Markdown dialect, not arbitrary Markdown:
 
 ```markdown
 # Your Name
-**Truthful Role | Relevant Specialty**
-Location / availability
-email@example.com | Portfolio
+**Target Role Title**
+email@example.com | Portfolio | LinkedIn
 
 ## Summary
-A relevant, factual positioning paragraph.
-
-## Skills
-Frontend: TypeScript, React
+A short story: positioning, the arc of real evidence, one **measured result**.
 
 ## Experience
 ### Actual Job Title
 **Company Name**, City, Country (Remote) | Mar 2023 - Present
-- A specific action, mechanism, and supported outcome. [View Project]
+- A specific one-line action and its **outcome and number**. [View Project]
+
+## Skills
+Frontend: TypeScript, React
 
 ## Education
 **B.S. Computer Science** | 2015 - 2019
@@ -190,6 +189,14 @@ than disappearing from the export. Write each bullet on one source line. HTML co
 never reach the export, so your master resume can keep a bullet bank in comments for the
 agent to choose from. Nothing forces a page count, a bullet count, or a number in every
 bullet.
+
+Every resume uses one layout: the name with the target role title under it, at most three
+links in a column on the right, a summary that tells a short story, Experience, then
+Skills, then the other sections. The exporter puts Experience before Skills whatever the
+source order. Each experience bullet and each skills row fits on one line, and each
+bullet's result phrase is bold (`Cut **failed job submissions 84%**`). QA's `layout`
+check fails a keyword-list headline, a fourth contact, or any bullet or skills row that
+wraps onto a second line.
 
 Contact details come from `profile.json`. A bare `[View Project]` token resolves through
 `company_projects` and moves to the company row; other bare tokens resolve through
@@ -277,8 +284,8 @@ DOCX styling comes from `assets/resume-template.docx`. A custom template must ke
 styling lives in `scripts/md_to_pdf.py`: Inter for body text (bundled in `assets/fonts/`
 and embedded, so the PDF does not depend on installed fonts), a serif for the name and
 section headings (Charter, falling back to Iowan Old Style or Georgia), and one teal accent
-for headings, company names and links. A headline over 48 characters or more than four
-contacts stacks the header instead of using the right-hand contact column.
+for headings, company names and links. The contacts always sit in a right-hand column
+beside the name, one per row.
 
 For a release, bump the version in four places: `.claude-plugin/plugin.json`,
 `.claude-plugin/marketplace.json`, `.cursor-plugin/plugin.json`, and `metadata.version` in

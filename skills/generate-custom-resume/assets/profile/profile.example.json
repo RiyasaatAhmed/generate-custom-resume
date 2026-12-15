@@ -1,16 +1,13 @@
 {
   "name": "Jane Doe",
-  "standard_headline": "Senior Frontend Engineer | TypeScript, React & Next.js | Design Systems",
+  "standard_headline": "Senior Frontend Engineer",
   "upload_basename": "Jane-Doe-Resume",
 
   "contact_lines": [
     [
-      { "icon": "🌐", "text": "janedoe.dev", "url": "https://janedoe.dev" },
-      { "icon": "📧", "text": "jane.doe@example.com", "url": "mailto:jane.doe@example.com" }
-    ],
-    [
-      { "text": "LinkedIn", "url": "https://www.linkedin.com/in/janedoe" },
-      { "text": "GitHub", "url": "https://github.com/janedoe" }
+      { "text": "janedoe.dev", "url": "https://janedoe.dev" },
+      { "text": "jane.doe@example.com", "url": "mailto:jane.doe@example.com" },
+      { "text": "LinkedIn", "url": "https://www.linkedin.com/in/janedoe" }
     ]
   ],
 
@@ -36,9 +33,9 @@
     "Blue Fern Studio": "Agency building e-commerce storefronts for consumer brands."
   },
 
-  "auto_bold": true,
-  "bold_terms": ["design system", "Core Web Vitals"],
-  "summary_bold_phrases": ["\\d+\\+\\s*years"],
+  "auto_bold": false,
+  "bold_terms": [],
+  "summary_bold_phrases": [],
 
   "resume_max_pages": 2
 }

@@ -18,6 +18,12 @@ least one check was skipped. Exit 1 indicates failure; add `--require-complete` 
 exit 2 on incomplete checks. A normal exit 0 without that flag is not an all-checks pass.
 Use `--json` to keep separate reports for resume and letter.
 
+The `layout` check (resumes only) fails when the headline is a keyword list or longer
+than 60 characters, when the header has more than three contacts, or when an experience
+bullet or skill row wraps onto a second line of the PDF. It reads line positions from the
+PDF with pypdfium2 and is skipped without it. Fix a wrap by tightening the wording in
+`resume.md`, never by shrinking the font or margins.
+
 DOCX checks compare raw source content and actual label/destination relationships.
 PDF checks need pypdf and compare extracted content and actual URI destinations. These
 do not prove that every ATS will parse the resume or that links are reachable online.

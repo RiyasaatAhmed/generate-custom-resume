@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires Python 3.9+ and a shell. PDF export needs Chrome, Chromium, Edge, or Brave; pypdf and pypdfium2 + Pillow enable optional PDF checks.
 metadata:
   author: Riyasaat Ahmed Rahul
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Generate a custom application
@@ -59,7 +59,8 @@ search/fetch tools; if blocked, ask for the posting text. Do not guess the missi
    Save `evidence-map.json` and `research.md`. Separate sourced facts from hypotheses.
    State one fit argument supported by two or three achievements.
 3. **Write the resume.** Read [resume writing](references/resume.md). Choose evidence
-   by relevance, preserve titles/dates and metric meaning, and produce `resume.md`.
+   by relevance, preserve titles/dates and metric meaning, follow its layout, and
+   produce `resume.md`.
    Save the selected source references and material changes in `research.md`.
 4. **Export and check.** Read [QA](references/qa.md). Run the exporter and validation,
    inspect actual PDF pages when available, and repair material failures. Create clean
@@ -92,8 +93,12 @@ Never send, submit, publish, or commit unless the user separately asks for that 
 - No metric is strengthened, converted incorrectly, or attributed solely to the candidate
   without support. Use concrete nonnumeric scope when no measured result exists.
 - No selected content disappears during export. Unknown Markdown sections fail clearly.
-- Formatting serves reading: no compulsory one-line bullets, equal bullet counts, or
-  fixed page count regardless of experience. Follow explicit employer/candidate constraints.
+- Every resume uses one layout: name and target role title, at most three links on the
+  right, a summary that tells a story, Experience, then Skills. Experience bullets and
+  skill rows fit on one line each, and the important keywords (each result and its
+  number) are bold. QA's `layout` check enforces the header and line rules. No equal
+  bullet counts or fixed page count regardless of experience. Follow explicit
+  employer/candidate constraints.
 - A draft with unresolved names or eligibility is labeled a draft. No fabricated names,
   referrals, email addresses, enthusiasm, tradeoffs, or work samples.
 - QA states pass/fail/skipped. Rendering alone is not visual inspection. Local validation
