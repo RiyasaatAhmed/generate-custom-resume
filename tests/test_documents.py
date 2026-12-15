@@ -319,6 +319,25 @@ class DocumentTests(unittest.TestCase):
         self.assertTrue(any("skills row wraps" in d and d.startswith("skills row wraps to a second line: 'Frontend:") for d in details), details)
         self.assertEqual(len(details), 2, details)
 
+    def test_layout_check_fails_a_wrapped_company_description(self):
+        try:
+            import pypdfium2  # noqa: F401
+            kit.find_chrome()
+        except (ImportError, FileNotFoundError, RuntimeError):
+            self.skipTest("needs pypdfium2 and Chrome")
+        source = self.path / "resume.md"
+        source.write_text((ROOT / "assets/profile/base-resume.example.md").read_text(), encoding="utf-8")
+        profile = kit.load_profile()
+        long_about = {**profile["company_about"], "Northwind Health": (
+            "Clinical documentation SaaS used by 300+ outpatient clinics across Germany, Austria and "
+            "Switzerland, with a mobile app for home visits.")}
+        with patch.object(kit, "load_profile", return_value={**profile, "company_about": long_about}):
+            md_to_pdf.convert(source, source.with_suffix(".pdf"))
+            details = qa.layout_checks(source, source.with_suffix(".pdf"))["details"]
+        self.assertEqual(len(details), 1, details)
+        self.assertIn("company description wraps", details[0])
+        self.assertIn("Clinical documentation SaaS", details[0])
+
     def test_pdf_url_equivalence_is_narrow(self):
         self.assertEqual(qa.same_url("https://janedoe.dev"), qa.same_url("https://janedoe.dev/"))
         self.assertEqual(qa.same_url("HTTPS://Example.COM/a"), qa.same_url("https://example.com/a"))

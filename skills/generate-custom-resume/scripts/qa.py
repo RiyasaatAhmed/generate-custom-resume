@@ -86,9 +86,19 @@ def header_problems(source: Path) -> list[str]:
     return problems
 
 
+def soft_color() -> tuple[int, int, int]:
+    """The muted text color the PDF uses for company descriptions (--soft in md_to_pdf)."""
+    css = kit.load_module("md_to_pdf", "md_to_pdf.py").CSS
+    value = re.search(r"--soft:\s*#([0-9a-fA-F]{6})", css).group(1)
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+
+
 def pdf_lines(pdf_path: Path) -> list[list[dict]]:
-    """Text lines of each page, top to bottom: start x, text, and tallest glyph height."""
+    """Text lines of each page, top to bottom: start x, text, tallest glyph height, and
+    the fill color of the first character."""
+    import ctypes
     import pypdfium2
+    import pypdfium2.raw as pdfium_c
 
     pages = []
     with pypdfium2.PdfDocument(str(pdf_path)) as document:
@@ -101,7 +111,10 @@ def pdf_lines(pdf_path: Path) -> list[list[dict]]:
                 if not ch.strip():
                     continue
                 left, bottom, right, top = textpage.get_charbox(i, loose=True)
-                chars.append((ch, left, right, (top + bottom) / 2, top - bottom))
+                rgba = [ctypes.c_uint() for _ in range(4)]
+                pdfium_c.FPDFText_GetFillColor(textpage.raw, i, *(ctypes.byref(c) for c in rgba))
+                color = tuple(c.value for c in rgba[:3])
+                chars.append((ch, left, right, (top + bottom) / 2, top - bottom, color))
             textpage.close()
             page.close()
             rows: list[list[tuple]] = []
@@ -114,22 +127,23 @@ def pdf_lines(pdf_path: Path) -> list[list[dict]]:
             for row in rows:
                 row.sort(key=lambda c: c[1])
                 text, prev = "", None
-                for ch, left, right, _, height in row:
+                for ch, left, right, _, height, _color in row:
                     if prev is not None and left - prev > height * 0.15:
                         text += " "
                     text += ch
                     prev = right
-                lines.append({"x": row[0][1], "text": text, "height": max(c[4] for c in row)})
+                lines.append({"x": row[0][1], "text": text, "height": max(c[4] for c in row), "color": row[0][5]})
             pages.append(lines)
     return pages
 
 
 def wrapped_lines(pdf_path: Path) -> list[str]:
-    """Experience bullets and skill rows that run onto a second line.
+    """Experience bullets, company descriptions and skill rows that run onto a second line.
 
     Section headings are the lines set larger than body text. In Experience, a bullet
     line starts with the bullet glyph and a wrapped line starts at the text indent
-    without one. In Skills, each row starts at the left margin with its label; a wrapped
+    without one. A company description is set in the muted color at the left margin, so
+    two such lines in a row mean it wrapped. In Skills, each row starts at the left margin with its label; a wrapped
     row continues in the value column with nothing at the margin.
     """
     pages = pdf_lines(pdf_path)
@@ -138,7 +152,12 @@ def wrapped_lines(pdf_path: Path) -> list[str]:
         return []
     body = heights[len(heights) // 2]
     problems: list[str] = []
-    section, last = "", ""
+    section, last, about = "", "", ""
+    soft = soft_color()
+
+    def muted(line: dict) -> bool:
+        return sum(abs(a - b) for a, b in zip(line["color"], soft)) < 30
+
     for lines in pages:
         margin = min(line["x"] for line in lines) if lines else 0
         for line in lines:
@@ -148,7 +167,7 @@ def wrapped_lines(pdf_path: Path) -> list[str]:
                 continue
             if section in ("experience", "work experience"):
                 if text.startswith("•"):
-                    last = text[1:].strip()
+                    last, about = text[1:].strip(), ""
                     continue
                 # Bullet text is indented about 10pt past the glyph at the margin.
                 if last and margin + 4 < line["x"] < margin + 20:
@@ -156,6 +175,9 @@ def wrapped_lines(pdf_path: Path) -> list[str]:
                     last = ""
                 elif line["x"] <= margin + 1:
                     last = ""
+                    if muted(line) and about:
+                        problems.append(f"company description wraps to a second line: {about[:70]!r}")
+                    about = text if muted(line) and not about else ""
             elif section == "skills":
                 if line["x"] <= margin + 1:
                     last = text
@@ -166,14 +188,14 @@ def wrapped_lines(pdf_path: Path) -> list[str]:
 
 
 def layout_checks(source: Path, pdf_path: Path) -> dict:
-    """One-page-glance layout: short header, one-line bullets, one-line skill rows."""
+    """One-glance layout: short header, one-line bullets, company descriptions and skill rows."""
     problems = header_problems(source)
     try:
         import pypdfium2  # noqa: F401
     except ImportError:
         if problems:
             return result(problems)
-        return {"status": "skipped", "details": ["Install pypdfium2 to check that bullets and skill rows fit on one line"]}
+        return {"status": "skipped", "details": ["Install pypdfium2 to check that bullets, company descriptions and skill rows fit on one line"]}
     return result(problems + wrapped_lines(pdf_path))
 
 
